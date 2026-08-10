@@ -193,6 +193,10 @@ shippingForm?.addEventListener("submit", async (e) => {
 });
 
 payButton?.addEventListener("click", async () => {
+  if (!elements) {
+    paymentMessage.textContent = "Please enter shipping info first.";
+    return;
+  }
   payButton.disabled = true;
   payButton.textContent = "Processing...";
 
