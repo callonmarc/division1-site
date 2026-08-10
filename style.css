@@ -215,6 +215,11 @@ p { line-height: 1.6; }
 
 #payment-element { margin: 6px 0; }
 
+[data-shipping-form][hidden],
+[data-payment-section][hidden] {
+  display: none;
+}
+
 [data-payment-message] {
   font-size: .78rem;
   font-weight: 700;
