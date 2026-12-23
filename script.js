@@ -66,6 +66,7 @@
   }
 
   let cart = readCart();
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
   let toastTimeout;
   let stripe;
   let elements;
@@ -92,18 +93,32 @@
     return stripeLoader;
   }
 
+  function currentProductPrices() {
+    const prices = {};
+    addButtons.forEach((button) => {
+      const name = button.dataset.name;
+      const price = Number(button.dataset.price || 0);
+      if (name && price > 0) prices[name] = price;
+    });
+    return prices;
+  }
+
   function readCart() {
     try {
       const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "[]");
       if (!Array.isArray(parsed)) return [];
-      return parsed.map((item) => ({
-        name: String(item.name || "Shirt"),
-        price: Number(item.price) || 0,
-        quantity: Math.max(1, Number.parseInt(item.quantity, 10) || 1),
-        priceId: item.priceId ? String(item.priceId) : null,
-        shopifyVariantId: item.shopifyVariantId ? String(item.shopifyVariantId) : null,
-        size: item.size ? String(item.size) : "",
-      })).filter((item) => item.price > 0 && item.size);
+      const prices = currentProductPrices();
+      return parsed.map((item) => {
+        const name = String(item.name || "Shirt");
+        return {
+          name,
+          price: prices[name] || Number(item.price) || 0,
+          quantity: Math.max(1, Number.parseInt(item.quantity, 10) || 1),
+          priceId: item.priceId ? String(item.priceId) : null,
+          shopifyVariantId: item.shopifyVariantId ? String(item.shopifyVariantId) : null,
+          size: item.size ? String(item.size) : "",
+        };
+      }).filter((item) => item.price > 0 && item.size);
     } catch {
       return [];
     }
