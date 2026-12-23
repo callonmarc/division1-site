@@ -1,3 +1,23 @@
+(function setupCartBadge() {
+  const STORAGE_KEY = "division1-cart-v2";
+  const badges = document.querySelectorAll("[data-cart-count]");
+  if (!badges.length || document.body?.dataset?.page === "shop") return;
+
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "[]");
+    const count = Array.isArray(parsed)
+      ? parsed.reduce((sum, item) => sum + Math.max(1, Number.parseInt(item.quantity, 10) || 1), 0)
+      : 0;
+    badges.forEach((badge) => {
+      badge.textContent = String(count);
+    });
+  } catch {
+    badges.forEach((badge) => {
+      badge.textContent = "0";
+    });
+  }
+})();
+
 (function setupShopCart() {
   const page = document.body?.dataset?.page;
   if (page !== "shop") {
@@ -6,22 +26,23 @@
 
   const STORAGE_KEY = "division1-cart-v2";
   const addButtons = document.querySelectorAll("[data-add-to-cart]");
-  const cartCount = document.querySelector("[data-cart-count]");
+  const cartCounts = document.querySelectorAll("[data-cart-count]");
+  const cartCountLabel = document.querySelector("[data-cart-count-label]");
+  const cartShipping = document.querySelector("[data-cart-shipping]");
   const cartItems = document.querySelector("[data-cart-items]");
   const cartTotal = document.querySelector("[data-cart-total]");
   const emptyState = document.querySelector("[data-cart-empty]");
   const cartToast = document.querySelector("[data-cart-toast]");
   const checkoutButton = document.querySelector("[data-checkout-button]");
-  const STRIPE_PUBLISHABLE_KEY = "pk_live_51TO7K6CPoNR7hDKvW3UTZYabvAgOZBFedd6Ys2CeK8PNJPOmevIpFqAZmxM4OPK7GpElDqbZB3Icw0OH63dFVGye00vrfYCIfn"; 
-const stripe = Stripe(STRIPE_PUBLISHABLE_KEY);
-let elements;
+  const checkoutSummary = document.querySelector("[data-checkout-summary]");
+  const STRIPE_PUBLISHABLE_KEY = "pk_live_51TO7K6CPoNR7hDKvW3UTZYabvAgOZBFedd6Ys2CeK8PNJPOmevIpFqAZmxM4OPK7GpElDqbZB3Icw0OH63dFVGye00vrfYCIfn";
 
-const checkoutModal = document.querySelector("[data-checkout-modal]");
-const shippingForm = document.querySelector("[data-shipping-form]");
-const paymentSection = document.querySelector("[data-payment-section]");
-const payButton = document.querySelector("[data-pay-button]");
-const paymentMessage = document.querySelector("[data-payment-message]");
- const checkoutCancel = document.querySelector("[data-checkout-cancel]");
+  const checkoutModal = document.querySelector("[data-checkout-modal]");
+  const shippingForm = document.querySelector("[data-shipping-form]");
+  const paymentSection = document.querySelector("[data-payment-section]");
+  const payButton = document.querySelector("[data-pay-button]");
+  const paymentMessage = document.querySelector("[data-payment-message]");
+  const checkoutCancelButtons = document.querySelectorAll("[data-checkout-cancel]");
 
   const stripeAppearance = {
     theme: "flat",
@@ -40,14 +61,36 @@ const paymentMessage = document.querySelector("[data-payment-message]");
     },
   };
 
-
-
-  if (!addButtons.length || !cartCount || !cartItems || !cartTotal || !emptyState) {
+  if (!addButtons.length || !cartCounts.length || !cartItems || !cartTotal || !emptyState) {
     return;
   }
 
   let cart = readCart();
   let toastTimeout;
+  let stripe;
+  let elements;
+  let stripeLoader;
+
+  function loadStripe() {
+    if (window.Stripe) {
+      stripe = window.Stripe(STRIPE_PUBLISHABLE_KEY);
+      return Promise.resolve(stripe);
+    }
+    if (!stripeLoader) {
+      stripeLoader = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://js.stripe.com/v3/";
+        script.async = true;
+        script.onload = () => {
+          stripe = window.Stripe(STRIPE_PUBLISHABLE_KEY);
+          resolve(stripe);
+        };
+        script.onerror = () => reject(new Error("Could not load payment form."));
+        document.head.appendChild(script);
+      });
+    }
+    return stripeLoader;
+  }
 
   function readCart() {
     try {
@@ -84,6 +127,10 @@ const paymentMessage = document.querySelector("[data-payment-message]");
     return `${item.name} / ${item.size}`;
   }
 
+  function getCartSubtotal() {
+    return cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
+  }
+
   function addToCart(product) {
     const existing = cart.find((item) => item.name === product.name && item.size === product.size);
     if (existing) {
@@ -104,12 +151,21 @@ const paymentMessage = document.querySelector("[data-payment-message]");
 
   function render() {
     const count = cart.reduce((sum, item) => sum + item.quantity, 0);
-    const total = cart.reduce((sum, item) => sum + item.quantity * item.price, 0);
+    const total = getCartSubtotal();
 
-    cartCount.textContent = String(count);
+    cartCounts.forEach((badge) => {
+      badge.textContent = String(count);
+    });
+    if (cartCountLabel) cartCountLabel.textContent = count === 1 ? "item" : "items";
     cartTotal.textContent = `$${total.toFixed(2)}`;
     emptyState.hidden = count > 0;
+    if (cartShipping) cartShipping.hidden = count === 0;
     if (checkoutButton) checkoutButton.disabled = count === 0;
+    if (checkoutSummary) {
+      checkoutSummary.textContent = count
+        ? `${count} item${count === 1 ? "" : "s"} · $${total.toFixed(2)} + $10.00 shipping`
+        : "";
+    }
     cartItems.replaceChildren();
 
     cart.forEach((item, index) => {
@@ -146,88 +202,142 @@ const paymentMessage = document.querySelector("[data-payment-message]");
     });
   }
 
- async function startCheckout() {
-  if (!cart.length) {
-    showToast("Add a shirt and size first");
-    return;
+  function resetCheckout() {
+    if (!checkoutModal) return;
+    checkoutModal.hidden = true;
+    if (shippingForm) {
+      shippingForm.hidden = false;
+      shippingForm.reset();
+    }
+    if (paymentSection) paymentSection.hidden = true;
+    if (paymentMessage) paymentMessage.textContent = "";
+    if (payButton) {
+      payButton.disabled = false;
+      payButton.textContent = "Pay now";
+    }
+    const paymentElement = document.querySelector("#payment-element");
+    if (paymentElement) paymentElement.replaceChildren();
+    elements = null;
   }
-  if (cart.some((item) => !item.size)) {
-    showToast("Every item needs a size before checkout");
-    return;
+
+  async function startCheckout() {
+    if (!cart.length) {
+      showToast("Add a shirt and size first");
+      return;
+    }
+    if (cart.some((item) => !item.size)) {
+      showToast("Every item needs a size before checkout");
+      return;
+    }
+    checkoutModal.hidden = false;
+    shippingForm?.querySelector("[data-ship-name]")?.focus();
+    loadStripe().catch(() => {});
   }
-  checkoutModal.hidden = false;
-}
 
-shippingForm?.addEventListener("submit", async (e) => {
-  e.preventDefault();
+  shippingForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
 
-  const shippingAddress = {
-    name: document.querySelector("[data-ship-name]").value,
-    line1: document.querySelector("[data-ship-line1]").value,
-    city: document.querySelector("[data-ship-city]").value,
-    state: document.querySelector("[data-ship-state]").value,
-    postal_code: document.querySelector("[data-ship-zip]").value,
-    country: "US",
-  };
+    const submitButton = shippingForm.querySelector("button[type='submit']");
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = "Starting...";
+    }
 
-  try {
-    const response = await fetch("https://div1-backend.vercel.app/api/create-payment-intent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cart, shippingAddress }),
-    });
+    const shippingAddress = {
+      name: document.querySelector("[data-ship-name]").value,
+      line1: document.querySelector("[data-ship-line1]").value,
+      city: document.querySelector("[data-ship-city]").value,
+      state: document.querySelector("[data-ship-state]").value,
+      postal_code: document.querySelector("[data-ship-zip]").value,
+      country: "US",
+    };
 
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not start payment.");
+    try {
+      await loadStripe();
+      const response = await fetch("https://div1-backend.vercel.app/api/create-payment-intent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cart, shippingAddress }),
+      });
 
-    elements = stripe.elements({ clientSecret: data.clientSecret, appearance: stripeAppearance });
-    const paymentElement = elements.create("payment");
-    paymentElement.mount("#payment-element");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not start payment.");
 
-    shippingForm.hidden = true;
-    paymentSection.hidden = false;
-  } catch (error) {
-    console.error(error);
-    showToast("Could not start checkout.");
-  }
-});
+      elements = stripe.elements({ clientSecret: data.clientSecret, appearance: stripeAppearance });
+      const paymentElement = elements.create("payment");
+      paymentElement.mount("#payment-element");
 
-payButton?.addEventListener("click", async () => {
-  if (!elements) {
-    paymentMessage.textContent = "Please enter shipping info first.";
-    return;
-  }
-  payButton.disabled = true;
-  payButton.textContent = "Processing...";
-
-  const { error } = await stripe.confirmPayment({
-    elements,
-    confirmParams: {
-      return_url: "https://www.div1.online/success.html",
-    },
+      shippingForm.hidden = true;
+      paymentSection.hidden = false;
+    } catch (error) {
+      console.error(error);
+      const message = error.message === "Failed to fetch"
+        ? "Checkout could not connect. Try again from div1.online."
+        : (error.message || "Could not start checkout.");
+      showToast(message);
+    } finally {
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = "Continue to payment";
+      }
+    }
   });
 
-  checkoutCancel?.addEventListener("click", () => {
-  checkoutModal.hidden = true;
-  shippingForm.hidden = false;
-  paymentSection.hidden = true;
-  shippingForm.reset();
-  paymentMessage.textContent = "";
-  if (payButton) {
-    payButton.disabled = false;
-    payButton.textContent = "Pay now";
-  }
-});
+  payButton?.addEventListener("click", async () => {
+    if (!elements) {
+      paymentMessage.textContent = "Please enter shipping info first.";
+      return;
+    }
+    payButton.disabled = true;
+    payButton.textContent = "Processing...";
 
+    const { error } = await stripe.confirmPayment({
+      elements,
+      confirmParams: {
+        return_url: "https://www.div1.online/success.html",
+      },
+    });
 
-  if (error) {
-    paymentMessage.textContent = error.message;
-    payButton.disabled = false;
-    payButton.textContent = "Pay now";
-  }
-  // on success, Stripe redirects to return_url automatically
-});
+    if (error) {
+      paymentMessage.textContent = error.message;
+      payButton.disabled = false;
+      payButton.textContent = "Pay now";
+    }
+  });
 
+  checkoutCancelButtons.forEach((button) => button.addEventListener("click", resetCheckout));
+  checkoutModal?.addEventListener("click", (event) => {
+    if (event.target === checkoutModal) resetCheckout();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && checkoutModal && !checkoutModal.hidden) resetCheckout();
+  });
+
+  document.querySelectorAll("[data-size-option]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const card = button.closest("[data-product-card]");
+      const sizeSelector = card?.querySelector("[data-size-selector]");
+      card?.querySelectorAll("[data-size-option]").forEach((option) => {
+        option.classList.toggle("is-active", option === button);
+        option.setAttribute("aria-pressed", option === button ? "true" : "false");
+      });
+      if (sizeSelector) sizeSelector.value = button.dataset.sizeOption || "";
+    });
+  });
+
+  document.querySelectorAll("[data-shirt-view]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const card = button.closest("[data-product-card]");
+      const image = card?.querySelector("[data-shirt-image]");
+      const view = button.dataset.shirtView;
+      if (!image || !view) return;
+      image.src = image.dataset[view] || image.src;
+      image.alt = view === "back" ? "Pain Division shirt back" : "Pain Division shirt front";
+      card.querySelectorAll("[data-shirt-view]").forEach((option) => {
+        option.classList.toggle("is-active", option === button);
+      });
+    });
+  });
 
   addButtons.forEach((button) => {
     button.addEventListener("click", () => {
@@ -237,7 +347,7 @@ payButton?.addEventListener("click", async () => {
 
       if (!size) {
         showToast("Select a size first");
-        sizeSelector?.focus();
+        productCard?.querySelector("[data-size-option]")?.focus();
         return;
       }
 
@@ -245,7 +355,7 @@ payButton?.addEventListener("click", async () => {
         name: button.dataset.name || "Shirt",
         price: Number(button.dataset.price || 0),
         priceId: button.dataset.priceId || "",
-        shopifyVariantId: sizeSelector.selectedOptions[0]?.dataset.shopifyVariantId || button.dataset.shopifyVariantId || "",
+        shopifyVariantId: button.dataset.shopifyVariantId || "",
         size,
       });
 
