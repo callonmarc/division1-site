@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="images/pain-division-front.jpg">
   <link rel="stylesheet" href="style.css">
-  <script src="https://js.stripe.com/v3/"></script>
 </head>
 <body data-page="shop">
   <div class="page-shell">
@@ -20,55 +20,95 @@
         <a class="is-active" href="shop.html">Shop</a>
         <a href="gallery.html">Gallery</a>
         <a href="socials.html">Socials</a>
+        <a class="nav-cart" href="#cart">Cart <span data-cart-count>0</span></a>
       </nav>
     </header>
 
     <main class="page-main">
       <section class="page-intro shop-intro">
         <p class="eyebrow">Division 1 Shop</p>
+        <p class="shop-note">Pick a size, add to cart. Shipping is a flat $10.</p>
       </section>
 
-      <section class="cart-panel" aria-live="polite">
+      <section class="cart-panel" id="cart" aria-live="polite">
         <div class="cart-panel-header">
           <p class="eyebrow">Cart</p>
-          <p class="cart-count"><span data-cart-count>0</span> items</p>
+          <p class="cart-count"><span data-cart-count>0</span> <span data-cart-count-label>items</span></p>
         </div>
         <div class="cart-body">
           <p class="cart-empty" data-cart-empty>Your cart is empty.</p>
           <ul class="cart-items" data-cart-items></ul>
-          <p class="cart-total">Total: <strong data-cart-total>$0.00</strong></p>
-          <button class="cart-checkout-link" type="button" data-checkout-button>Checkout Cart</button>
+          <div class="cart-summary">
+            <p class="cart-total">Subtotal: <strong data-cart-total>$0.00</strong></p>
+            <p class="cart-shipping" data-cart-shipping hidden>Shipping: <strong>$10.00</strong></p>
+            <button class="cart-checkout-link" type="button" data-checkout-button>Checkout Cart</button>
+          </div>
         </div>
       </section>
 
       <section class="checkout-modal" data-checkout-modal hidden>
-        <button type="button" class="checkout-cancel" data-checkout-cancel>Cancel</button>
         <form data-shipping-form>
-          <p class="eyebrow">Shipping</p>
-          <input data-ship-name placeholder="Full name" required />
-          <input data-ship-line1 placeholder="Address" required />
-          <input data-ship-city placeholder="City" required />
-          <input data-ship-state placeholder="State" required />
-          <input data-ship-zip placeholder="ZIP" required />
+          <div class="checkout-heading">
+            <p class="eyebrow">Shipping</p>
+            <button type="button" class="checkout-cancel" data-checkout-cancel>Cancel</button>
+          </div>
+          <p class="checkout-summary" data-checkout-summary></p>
+          <input data-ship-name name="name" autocomplete="name" placeholder="Full name" required />
+          <input data-ship-line1 name="address" autocomplete="street-address" placeholder="Address" required />
+          <input data-ship-city name="city" autocomplete="address-level2" placeholder="City" required />
+          <input data-ship-state name="state" autocomplete="address-level1" placeholder="State" required />
+          <input data-ship-zip name="postal-code" autocomplete="postal-code" inputmode="numeric" placeholder="ZIP" required />
           <button type="submit">Continue to payment</button>
         </form>
 
         <div data-payment-section hidden>
-          <p class="eyebrow">Payment</p>
+          <div class="checkout-heading">
+            <p class="eyebrow">Payment</p>
+            <button type="button" class="checkout-cancel" data-checkout-cancel>Cancel</button>
+          </div>
           <div id="payment-element"></div>
           <button type="button" data-pay-button>Pay now</button>
           <div data-payment-message></div>
         </div>
       </section>
 
-
       <section class="product-grid shop-grid" aria-label="Division 1 shirt drop">
+        <article class="product-card" data-product-card>
+          <p class="product-tag">New</p>
+          <div class="shirt-stage shirt-stage-photo">
+            <div class="shirt-display" aria-label="Pain Division shirt image">
+              <div class="shirt-image-wrap">
+                <img class="shirt-image" data-shirt-image src="images/pain-division-front.jpg" data-front="images/pain-division-front.jpg" data-back="images/pain-division-back.jpg" alt="Pain Division shirt front" fetchpriority="high">
+              </div>
+            </div>
+            <div class="shirt-views" role="group" aria-label="Pain Division shirt view">
+              <button type="button" class="shirt-view-button is-active" data-shirt-view="front">Front</button>
+              <button type="button" class="shirt-view-button" data-shirt-view="back">Back</button>
+            </div>
+          </div>
+          <div class="product-meta">
+            <h2>pain division</h2>
+            <p class="price-text">$74.99</p>
+          </div>
+          <div class="size-selector">
+            <span>Size</span>
+            <div class="size-options" role="group" aria-label="Select Pain Division Shirt size">
+              <button type="button" class="size-option" data-size-option="Small">S</button>
+              <button type="button" class="size-option" data-size-option="Med">M</button>
+              <button type="button" class="size-option" data-size-option="Large">L</button>
+              <button type="button" class="size-option" data-size-option="XL">XL</button>
+            </div>
+            <input type="hidden" data-size-selector value="">
+          </div>
+          <button class="add-to-cart-button" type="button" data-add-to-cart data-name="Pain Division Shirt" data-price="74.99" data-price-id="" data-shopify-variant-id="">Add to cart</button>
+        </article>
+
         <article class="product-card" data-product-card>
           <p class="product-tag">D1</p>
           <div class="shirt-stage">
             <div class="shirt-display" aria-label="Rock and Roll shirt image">
               <div class="shirt-image-wrap">
-                <img class="shirt-image" src="images/rock-n-roll-d1.jpg" alt="Rock and Roll shirt product image">
+                <img class="shirt-image" src="images/rock-n-roll-d1.jpg" alt="Rock and Roll shirt product image" width="1400" height="1400" loading="lazy" decoding="async">
               </div>
             </div>
           </div>
@@ -76,24 +116,25 @@
             <h2>rock &amp; roll</h2>
             <p class="price-text">$40.00</p>
           </div>
-          <label class="size-selector">
+          <div class="size-selector">
             <span>Size</span>
-            <select data-size-selector aria-label="Select Rock and Roll Shirt size" required>
-              <option value="">Select size</option>
-              <option value="Small">Small</option>
-              <option value="Med">Med</option>
-              <option value="Large">Large</option>
-              <option value="XL">XL</option>
-            </select>
-          </label>
+            <div class="size-options" role="group" aria-label="Select Rock and Roll Shirt size">
+              <button type="button" class="size-option" data-size-option="Small">S</button>
+              <button type="button" class="size-option" data-size-option="Med">M</button>
+              <button type="button" class="size-option" data-size-option="Large">L</button>
+              <button type="button" class="size-option" data-size-option="XL">XL</button>
+            </div>
+            <input type="hidden" data-size-selector value="">
+          </div>
           <button class="add-to-cart-button" type="button" data-add-to-cart data-name="Rock &amp; Roll Shirt" data-price="40" data-price-id="price_1TxEKOCPoNR7hDKvvRAcGskj" data-shopify-variant-id="">Add to cart</button>
         </article>
+
         <article class="product-card" data-product-card>
           <p class="product-tag">D1</p>
           <div class="shirt-stage">
             <div class="shirt-display" aria-label="No Tomorrow shirt image">
               <div class="shirt-image-wrap">
-                <img class="shirt-image" src="images/no-tomorrow-d1.jpg" alt="No Tomorrow shirt product image">
+                <img class="shirt-image" src="images/no-tomorrow-d1.jpg" alt="No Tomorrow shirt product image" width="1400" height="1400" loading="lazy" decoding="async">
               </div>
             </div>
           </div>
@@ -101,16 +142,16 @@
             <h2>no tomorrow</h2>
             <p class="price-text">$40.00</p>
           </div>
-          <label class="size-selector">
+          <div class="size-selector">
             <span>Size</span>
-            <select data-size-selector aria-label="Select No Tomorrow Shirt size" required>
-              <option value="">Select size</option>
-              <option value="Small">Small</option>
-              <option value="Med">Med</option>
-              <option value="Large">Large</option>
-              <option value="XL">XL</option>
-            </select>
-          </label>
+            <div class="size-options" role="group" aria-label="Select No Tomorrow Shirt size">
+              <button type="button" class="size-option" data-size-option="Small">S</button>
+              <button type="button" class="size-option" data-size-option="Med">M</button>
+              <button type="button" class="size-option" data-size-option="Large">L</button>
+              <button type="button" class="size-option" data-size-option="XL">XL</button>
+            </div>
+            <input type="hidden" data-size-selector value="">
+          </div>
           <button class="add-to-cart-button" type="button" data-add-to-cart data-name="No Tomorrow Shirt" data-price="40" data-price-id="price_1TxEJqCPoNR7hDKvkVjAPlTO" data-shopify-variant-id="">Add to cart</button>
         </article>
       </section>
